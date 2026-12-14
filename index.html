@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ContextPack Studio — 离线 AI 代码库打包与密钥脱敏工具 / Offline AI Codebase Packer</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --bg-elev: #121826;
+      --bg-panel: #161e2e;
+      --border: #243047;
+      --text: #e6edf7;
+      --text-muted: #93a4bf;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --good: #10b981;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --code-bg: #080b11;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+    html[data-theme="light"] {
+      --bg: #f4f6fa;
+      --bg-elev: #ffffff;
+      --bg-panel: #f9fafc;
+      --border: #dce3ef;
+      --text: #111827;
+      --text-muted: #5b687d;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --good: #059669;
+      --warn: #d97706;
+      --danger: #dc2626;
+      --code-bg: #f1f4f9;
+      --shadow: 0 6px 20px rgba(17, 24, 39, 0.08);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 20px;
+      background: var(--bg-elev);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .logo {
+      width: 34px; height: 34px; border-radius: 9px;
+      background: linear-gradient(135deg, #3b82f6, #10b981);
+      color: #fff; font-weight: 800; font-size: 14px;
+      display: grid; place-items: center; font-family: var(--font-mono);
+    }
+    .brand h1 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+    .brand .sub { font-size: 12px; color: var(--text-muted); }
+    .badge-offline {
+      font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px;
+      background: rgba(16, 185, 129, 0.14); color: var(--good);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    button, .btn {
+      font-family: inherit; font-size: 13px; font-weight: 600;
+      padding: 7px 12px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--bg-panel); color: var(--text); cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    button:hover, .btn:hover { border-color: var(--accent); }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.primary:hover { background: var(--accent-hover); }
+    button.good { background: var(--good); border-color: var(--good); color: #fff; }
+    button.tip-btn {
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      border-color: transparent; color: #fff;
+    }
+    .stats-strip {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 10px; padding: 12px 20px; background: var(--bg); border-bottom: 1px solid var(--border);
+    }
+    .stat-card {
+      background: var(--bg-elev); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 12px;
+    }
+    .stat-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
+    .stat-val { font-size: 19px; font-weight: 700; font-family: var(--font-mono); margin-top: 2px; }
+    .stat-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+    .workspace { flex: 1; display: grid; grid-template-columns: 350px 1fr; min-height: 0; }
+    @media (max-width: 960px) { .workspace { grid-template-columns: 1fr; } }
+    .sidebar {
+      border-right: 1px solid var(--border); background: var(--bg-elev);
+      display: flex; flex-direction: column; min-height: 520px;
+    }
+    .dropzone {
+      margin: 14px; padding: 16px; border: 2px dashed var(--border);
+      border-radius: 10px; text-align: center; background: var(--bg-panel);
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .dropzone.dragover { border-color: var(--accent); background: rgba(59, 130, 246, 0.08); }
+    .dropzone p { margin: 0 0 10px; font-size: 12px; color: var(--text-muted); }
+    .picker-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+    .controls {
+      padding: 0 14px 12px; border-bottom: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .controls input[type="text"], .controls select {
+      width: 100%; padding: 7px 10px; border-radius: 7px;
+      border: 1px solid var(--border); background: var(--bg-panel); color: var(--text); font-size: 13px;
+    }
+    .toggle-row { display: flex; align-items: center; justify-content: space-between; font-size: 12px; gap: 8px; }
+    .toggle-row label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+    .file-list-head {
+      padding: 8px 14px; display: flex; justify-content: space-between; align-items: center;
+      font-size: 12px; color: var(--text-muted); border-bottom: 1px solid var(--border);
+    }
+    .file-list { flex: 1; overflow-y: auto; max-height: 460px; padding: 6px 8px; }
+    .file-item {
+      display: flex; align-items: center; gap: 8px; padding: 6px 8px;
+      border-radius: 7px; font-size: 12px; cursor: pointer;
+    }
+    .file-item:hover { background: var(--bg-panel); }
+    .file-path {
+      flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      font-family: var(--font-mono); font-size: 11.5px;
+    }
+    .pill {
+      font-size: 10px; font-family: var(--font-mono); padding: 2px 6px;
+      border-radius: 999px; background: var(--bg-panel); border: 1px solid var(--border); color: var(--text-muted);
+    }
+    .pill.secret {
+      background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.4);
+      color: var(--danger); font-weight: 700;
+    }
+    .main-pane { display: flex; flex-direction: column; min-width: 0; background: var(--bg); }
+    .tabs-bar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; padding: 10px 16px; background: var(--bg-elev); border-bottom: 1px solid var(--border);
+    }
+    .tab-group { display: flex; gap: 6px; flex-wrap: wrap; }
+    .tab-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .output-wrap { flex: 1; padding: 16px; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+    textarea#outputPreview {
+      width: 100%; flex: 1; min-height: 440px; resize: vertical; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--code-bg); color: var(--text);
+      font-family: var(--font-mono); font-size: 12px; line-height: 1.5; padding: 14px;
+    }
+    .panel-box {
+      background: var(--bg-elev); border: 1px solid var(--border);
+      border-radius: 10px; padding: 14px; overflow-x: auto;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+    th { color: var(--text-muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+    .sev-critical { color: var(--danger); font-weight: 700; }
+    .sev-high { color: var(--warn); font-weight: 700; }
+    .sev-medium { color: var(--accent); font-weight: 700; }
+    .sev-low { color: var(--text-muted); font-weight: 700; }
+    .hidden { display: none !important; }
+    .toast {
+      position: fixed; bottom: 18px; right: 18px; background: var(--bg-elev);
+      border: 1px solid var(--good); color: var(--text); padding: 10px 14px;
+      border-radius: 9px; box-shadow: var(--shadow); font-size: 13px; font-weight: 600; z-index: 1200;
+    }
+    input[type="number"].rate-input {
+      width: 74px; padding: 3px 6px; border-radius: 6px;
+      border: 1px solid var(--border); background: var(--bg-panel); color: var(--text);
+      font-family: var(--font-mono); font-size: 12px;
+    }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.65);
+      display: grid; place-items: center; padding: 16px; z-index: 1100;
+    }
+    .modal-card {
+      width: 100%; max-width: 560px; background: var(--bg-elev);
+      border: 1px solid var(--border); border-radius: 14px;
+      box-shadow: var(--shadow); padding: 20px;
+    }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .tip-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 12px; }
+    @media (max-width: 600px) { .tip-grid { grid-template-columns: 1fr; } }
+    .tip-box {
+      background: var(--bg-panel); border: 1px solid var(--border);
+      border-radius: 10px; padding: 12px; text-align: center;
+    }
+    .tip-box img { max-width: 180px; width: 100%; border-radius: 8px; border: 1px solid var(--border); }
+    .addr-box {
+      font-family: var(--font-mono); font-size: 11.5px; word-break: break-all;
+      background: var(--code-bg); border: 1px solid var(--border);
+      padding: 8px; border-radius: 7px; margin: 10px 0;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">CP</div>
+      <div>
+        <h1>ContextPack Studio <span class="badge-offline" id="badgeOffline">100% 本地离线 · 零上传</span></h1>
+        <div class="sub" id="brandSub">一键将项目打包为 Claude / ChatGPT / Gemini 提示词，复制前自动拦截并脱敏密钥</div>
+      </div>
+    </div>
+    <div class="toolbar">
+      <button id="btnDemo" type="button">加载示例项目</button>
+      <button id="btnLang" type="button">EN / 中文</button>
+      <button id="btnTheme" type="button">切换主题</button>
+      <button id="btnCopy" class="primary" type="button">复制输出</button>
+      <button id="btnDownload" class="good" type="button">下载文件</button>
+      <button id="btnTip" class="tip-btn" type="button">赞赏支持 (¥1 / USDC)</button>
+    </div>
+  </header>
+
+  <section class="stats-strip">
+    <div class="stat-card">
+      <div class="stat-label" id="lblFiles">已选文件</div>
+      <div class="stat-val" id="statFiles">0</div>
+      <div class="stat-sub" id="statTotalDiscovered">已加载 0 个</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label" id="lblTokens">估算 Tokens</div>
+      <div class="stat-val" id="statTokens">0</div>
+      <div class="stat-sub" id="lblTokensSub">中英代码混合优化估算</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label" id="lblSecrets">已脱敏密钥</div>
+      <div class="stat-val" id="statSecrets">0</div>
+      <div class="stat-sub" id="statSecretNote">复制前已安全拦截</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label" id="lblCost">目标模型预估成本</div>
+      <div class="stat-val" id="statModelCost">$0.0000</div>
+      <div class="stat-sub" id="statModelFit">Claude Sonnet (0.0% of 200k)</div>
+    </div>
+  </section>
+
+  <main class="workspace">
+    <aside class="sidebar">
+      <div class="dropzone" id="dropzone">
+        <p id="dropHint">拖入整个代码文件夹或单个文件到此处。<br />所有解析与脱敏均在浏览器内存本地完成。</p>
+        <div class="picker-row">
+          <label class="btn">
+            <span id="lblPickFolder">选择文件夹</span>
+            <input id="folderInput" type="file" webkitdirectory directory multiple class="hidden" />
+          </label>
+          <label class="btn">
+            <span id="lblPickFiles">选择文件</span>
+            <input id="filesInput" type="file" multiple class="hidden" />
+          </label>
+        </div>
+      </div>
+
+      <div class="controls">
+        <input id="searchInput" type="text" placeholder="按路径过滤（如 src/ 或 .ts）..." />
+        <div class="toggle-row">
+          <label><input id="chkRedact" type="checkbox" checked /> <span id="lblChkRedact">自动脱敏 API Key 与密钥</span></label>
+        </div>
+        <div class="toggle-row">
+          <label><input id="chkPii" type="checkbox" /> <span id="lblChkPii">同时脱敏邮箱与公网 IPv4</span></label>
+        </div>
+        <div class="toggle-row">
+          <span id="lblTargetModel">目标模型</span>
+          <select id="modelSelect" style="width: 170px;"></select>
+        </div>
+      </div>
+
+      <div class="file-list-head">
+        <span id="visibleCountLabel">0 个文件</span>
+        <div style="display:flex;gap:6px;">
+          <button id="btnSelectAll" type="button" style="padding:3px 8px;font-size:11px;">全选</button>
+          <button id="btnSelectNone" type="button" style="padding:3px 8px;font-size:11px;">清空</button>
+        </div>
+      </div>
+      <div class="file-list" id="fileList"></div>
+    </aside>
+
+    <section class="main-pane">
+      <div class="tabs-bar">
+        <div class="tab-group">
+          <button class="tab-btn active" data-tab="xml" type="button" id="tabXml">XML 提示词</button>
+          <button class="tab-btn" data-tab="md" type="button" id="tabMd">Markdown</button>
+          <button class="tab-btn" data-tab="tree" type="button" id="tabTree">目录树 &amp; Tokens</button>
+          <button class="tab-btn" data-tab="audit" type="button"><span id="tabAuditLbl">安全审计</span> (<span id="auditBadge">0</span>)</button>
+          <button class="tab-btn" data-tab="costs" type="button" id="tabCosts">成本估算表</button>
+        </div>
+        <div style="font-size:12px;color:var(--text-muted);" id="activeModeHint">就绪</div>
+      </div>
+
+      <div class="output-wrap">
+        <textarea id="outputPreview" readonly spellcheck="false" placeholder="请选择项目文件夹，或点击右上角“加载示例项目”立即体验脱敏打包效果..."></textarea>
+
+        <div id="auditPanel" class="panel-box hidden">
+          <h3 style="margin-top:0;font-size:14px;" id="auditTitle">密钥与隐私脱敏审计</h3>
+          <p style="font-size:12px;color:var(--text-muted);margin-top:0;" id="auditDesc">
+            以下检出的敏感凭证在复制或下载前已自动替换为确定性占位符，既安全又保留上下文结构。
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th>严重度 / Severity</th>
+                <th>类型 / Type</th>
+                <th>位置 / Location</th>
+                <th>脱敏样本 / Sample</th>
+                <th>替换占位符 / Placeholder</th>
+              </tr>
+            </thead>
+            <tbody id="auditTableBody"></tbody>
+          </table>
+        </div>
+
+        <div id="costsPanel" class="panel-box hidden">
+          <h3 style="margin-top:0;font-size:14px;" id="costsTitle">多模型 Token 与成本估算（单价可编辑 $/1M 输入）</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>模型 / Model</th>
+                <th>上下文窗口 / Window</th>
+                <th>$/1M Input</th>
+                <th>占用比例 / Used</th>
+                <th>预估费用 / Cost</th>
+              </tr>
+            </thead>
+            <tbody id="costsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="tipModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 style="margin:0;font-size:16px;" id="tipModalTitle">支持 ContextPack Studio (¥1 随缘赞赏 / Base USDC)</h3>
+        <button id="btnCloseTip" type="button" style="padding:4px 10px;">关闭 / Close</button>
+      </div>
+      <p style="margin:0;font-size:13px;color:var(--text-muted);" id="tipModalDesc">
+        完全免费开源、100% 本地离线运行。如果它帮你拦截过一次 API Key 泄露或省下了复制粘贴时间，欢迎请作者喝杯水（¥1–¥5 或任意 Base USDC 均可）！
+      </p>
+      <div class="tip-grid">
+        <div class="tip-box">
+          <div style="font-weight:700;font-size:13px;margin-bottom:8px;">微信赞赏 / WeChat Pay (¥1+)</div>
+          <img src="./wechat-pay.jpg" alt="WeChat Pay QR Code" />
+          <div style="font-size:11px;color:var(--text-muted);margin-top:6px;">微信扫一扫，心意随意</div>
+        </div>
+        <div class="tip-box" style="display:flex;flex-direction:column;justify-content:center;">
+          <div style="font-weight:700;font-size:13px;">USDC on Base (Mainnet)</div>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">Chain ID 8453 · Low-fee L2</div>
+          <div class="addr-box" id="baseAddressText">0xD28A3fb8aBBc9552E335dc0c70490862448a90F5</div>
+          <button id="btnCopyBase" class="primary" type="button" style="justify-content:center;">复制 Base USDC 地址</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    (function () {
+      const BASE_USDC_ADDRESS = '0xD28A3fb8aBBc9552E335dc0c70490862448a90F5';
+      const DEFAULT_IGNORE_DIRS = new Set([
+        '.git', '.svn', '.hg', 'node_modules', 'dist', 'build', 'out',
+        '.next', '.nuxt', '.output', '.venv', 'venv', 'env', '__pycache__',
+        '.pytest_cache', '.mypy_cache', 'target', 'coverage', '.turbo', '.cache',
+        '.idea', '.vscode'
+      ]);
+      const DEFAULT_IGNORE_FILES = new Set([
+        'package-lock.json', 'yarn.lock', 'pnpm-lock.yaml', 'bun.lockb',
+        'Cargo.lock', 'poetry.lock', 'Pipfile.lock', '.DS_Store', 'Thumbs.db'
+      ]);
+      const BINARY_EXTS = new Set([
+        '.png', '.jpg', '.jpeg', '.gif', '.webp', '.ico', '.bmp', '.tiff', '.avif',
+        '.pdf', '.zip', '.tar', '.gz', '.bz2', '.xz', '.7z', '.rar',
+        '.exe', '.dll', '.so', '.dylib', '.bin', '.wasm', '.pyc', '.pyo',
+        '.class', '.jar', '.war', '.o', '.a', '.lib',
+        '.mp3', '.mp4', '.wav', '.ogg', '.webm', '.avi', '.mov', '.flac',
+        '.woff', '.woff2', '.ttf', '.otf', '.eot', '.sqlite', '.sqlite3', '.db'
+      ]);
+      const EXT_LANG = {
+        '.js': 'javascript', '.mjs': 'javascript', '.cjs': 'javascript', '.jsx': 'jsx',
+        '.ts': 'typescript', '.mts': 'typescript', '.cts': 'typescript', '.tsx': 'tsx',
+        '.py': 'python', '.rs': 'rust', '.go': 'go', '.java': 'java', '.kt': 'kotlin',
+        '.cs': 'csharp', '.cpp': 'cpp', '.c': 'c', '.h': 'c', '.rb': 'ruby', '.php': 'php',
+        '.sh': 'bash', '.ps1': 'powershell', '.sql': 'sql', '.html': 'html', '.css': 'css',
+        '.json': 'json', '.yaml': 'yaml', '.yml': 'yaml', '.toml': 'toml', '.xml': 'xml',
+        '.md': 'markdown', '.sol': 'solidity', '.dockerfile': 'dockerfile'
+      };
+
+      const MODELS = [
+        { id: 'claude-sonnet', name: 'Claude Sonnet', rate: 3.0, window: 200000 },
+        { id: 'claude-opus', name: 'Claude Opus', rate: 15.0, window: 200000 },
+        { id: 'gpt-4o', name: 'GPT-4o', rate: 2.5, window: 128000 },
+        { id: 'gemini-pro', name: 'Gemini Pro', rate: 1.25, window: 1000000 },
+        { id: 'gemini-flash', name: 'Gemini Flash', rate: 0.15, window: 1000000 },
+        { id: 'deepseek-v3', name: 'DeepSeek V3', rate: 0.27, window: 128000 }
+      ];
+
+      const SECRET_RULES = [
+        { id: 'PEM_PRIVATE_KEY', label: 'PEM Private Key', severity: 'critical', regex: /-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----[\s\S]*?-----END (?:[A-Z0-9 ]+ )?PRIVATE KEY-----/g },
+        { id: 'AWS_ACCESS_KEY', label: 'AWS Access Key ID', severity: 'critical', regex: /\b(?:AKIA|ASIA|AROA|AIDA)[0-9A-Z]{16}\b/g },
+        { id: 'ANTHROPIC_KEY', label: 'Anthropic API Key', severity: 'critical', regex: /\bsk-ant-[A-Za-z0-9_-]{20,}\b/g },
+        { id: 'OPENAI_KEY', label: 'OpenAI API Key', severity: 'critical', regex: /\bsk-(?:proj-|svcacct-)?[A-Za-z0-9_-]{20,}\b/g },
+        { id: 'GOOGLE_API_KEY', label: 'Google / Gemini API Key', severity: 'high', regex: /\bAIza[0-9A-Za-z_-]{35}\b/g },
+        { id: 'GITHUB_TOKEN', label: 'GitHub Token', severity: 'critical', regex: /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{30,}\b|\bgithub_pat_[A-Za-z0-9_]{22,}\b/g },
+        { id: 'STRIPE_KEY', label: 'Stripe API Key', severity: 'critical', regex: /\b(?:sk|rk)_(?:live|test)_[0-9a-zA-Z]{20,}\b/g },
+        { id: 'SLACK_TOKEN', label: 'Slack Token', severity: 'high', regex: /\bxox[baprs]-[0-9]{8,}-[0-9A-Za-z-]{10,}\b/g },
+        { id: 'DB_CONN_URI', label: 'Database URI Credentials', severity: 'critical', regex: /((?:postgres|postgresql|mysql|mongodb(?:\+srv)?|redis|amqp|mssql):\/\/[^:\s/"'`]+:)([^@\s/"'`]+)(@[^\s"'`]+)/gi, maskMiddleGroup: true },
+        { id: 'JWT_TOKEN', label: 'JWT Bearer Token', severity: 'medium', regex: /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g },
+        { id: 'BEARER_HEADER', label: 'Authorization Bearer Token', severity: 'high', regex: /(\bAuthorization\s*:\s*Bearer\s+)([A-Za-z0-9._~+/=-]{16,})/gi, preservePrefixGroup: 1 },
+        { id: 'ENV_SECRET_ASSIGN', label: 'Secret Assignment', severity: 'high', regex: /(\b(?:AWS_SECRET_ACCESS_KEY|OPENAI_API_KEY|ANTHROPIC_API_KEY|GEMINI_API_KEY|STRIPE_SECRET_KEY|DATABASE_PASSWORD|DB_PASSWORD|PRIVATE_KEY|SECRET_KEY|CLIENT_SECRET|AUTH_TOKEN|ACCESS_TOKEN|API_SECRET|JWT_SECRET|SIGNING_SECRET)\b\s*[:=]\s*["']?)([A-Za-z0-9+/=._~-]{12,})(["']?)/g, maskMiddleGroup: true }
+      ];
+
+      const PII_RULES = [
+        { id: 'EMAIL_ADDRESS', label: 'Email Address', severity: 'low', regex: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g },
+        { id: 'IPV4_ADDRESS', label: 'IPv4 Address', severity: 'low', regex: /\b(?!127\.0\.0\.1\b|0\.0\.0\.0\b)(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}\b/g }
+      ];
+
+      const I18N = {
+        zh: {
+          badgeOffline: '100% 本地离线 · 零上传',
+          brandSub: '一键将项目打包为 Claude / ChatGPT / Gemini 提示词，复制前自动拦截并脱敏密钥',
+          btnDemo: '加载示例项目',
+          btnTheme: '切换主题',
+          btnCopy: '复制输出',
+          btnDownload: '下载文件',
+          btnTip: '赞赏支持 (¥1 / USDC)',
+          lblFiles: '已选文件',
+          lblTokens: '估算 Tokens',
+          lblTokensSub: '中英代码混合优化估算',
+          lblSecrets: '已脱敏密钥',
+          lblCost: '目标模型预估成本',
+          dropHint: '拖入整个代码文件夹或单个文件到此处。<br />所有解析与脱敏均在浏览器内存本地完成。',
+          lblPickFolder: '选择文件夹',
+          lblPickFiles: '选择文件',
+          searchPlaceholder: '按路径过滤（如 src/ 或 .ts）...',
+          lblChkRedact: '自动脱敏 API Key 与密钥',
+          lblChkPii: '同时脱敏邮箱与公网 IPv4',
+          lblTargetModel: '目标模型',
+          btnSelectAll: '全选',
+          btnSelectNone: '清空',
+          tabXml: 'XML 提示词',
+          tabMd: 'Markdown',
+          tabTree: '目录树 & Tokens',
+          tabAuditLbl: '安全审计',
+          tabCosts: '成本估算表',
+          outputPlaceholder: '请选择项目文件夹，或点击右上角“加载示例项目”立即体验脱敏打包效果...',
+          auditTitle: '密钥与隐私脱敏审计',
+          auditDesc: '以下检出的敏感凭证在复制或下载前已自动替换为确定性占位符，既安全又保留上下文结构。',
+          costsTitle: '多模型 Token 与成本估算（单价可编辑 $/1M 输入）',
+          tipModalTitle: '支持 ContextPack Studio (¥1 随缘赞赏 / Base USDC)',
+          tipModalDesc: '完全免费开源、100% 本地离线运行。如果它帮你拦截过一次 API Key 泄露或省下了复制粘贴时间，欢迎请作者喝杯水（¥1–¥5 或任意 Base USDC 均可）！',
+          btnCopyBase: '复制 Base USDC 地址',
+          noFindings: '已选文件中未检测到敏感密钥或隐私信息。',
+          protectedNote: '复制前已安全拦截',
+          cleanNote: '未发现敏感密钥',
+          warnOffNote: '警告：脱敏已关闭',
+        },
+        en: {
+          badgeOffline: '100% Offline · Zero Telemetry',
+          brandSub: 'Pack repos into clean XML / Markdown for Claude, GPT & Gemini with automatic secret redaction',
+          btnDemo: 'Load Demo Project',
+          btnTheme: 'Toggle Theme',
+          btnCopy: 'Copy Output',
+          btnDownload: 'Download File',
+          btnTip: 'Tip Author (¥1 / USDC)',
+          lblFiles: 'Selected Files',
+          lblTokens: 'Estimated Tokens',
+          lblTokensSub: 'CJK & code-aware estimate',
+          lblSecrets: 'Secrets Redacted',
+          lblCost: 'Target Model Fit',
+          dropHint: 'Drop a project folder or files here.<br />Everything stays inside your browser memory.',
+          lblPickFolder: 'Pick Folder',
+          lblPickFiles: 'Pick Files',
+          searchPlaceholder: 'Filter paths (e.g. src/ or .ts)...',
+          lblChkRedact: 'Redact API keys & secrets',
+          lblChkPii: 'Also redact emails & IPv4s',
+          lblTargetModel: 'Target model',
+          btnSelectAll: 'All',
+          btnSelectNone: 'None',
+          tabXml: 'XML Prompt',
+          tabMd: 'Markdown',
+          tabTree: 'Tree & Tokens',
+          tabAuditLbl: 'Redaction Audit',
+          tabCosts: 'Cost Estimator',
+          outputPlaceholder: 'Load a folder, drop files, or click "Load Demo Project" to inspect packed LLM context...',
+          auditTitle: 'Secret & PII Redaction Audit',
+          auditDesc: 'Every detected credential below is replaced with a deterministic placeholder before copying or downloading.',
+          costsTitle: 'Multi-Model Token & Cost Estimator (Editable $/1M Input)',
+          tipModalTitle: 'Support ContextPack Studio (¥1 WeChat / Base USDC)',
+          tipModalDesc: '100% free, open-source, and offline. If it saved you from leaking an API key or sped up your workflow, feel free to send a ¥1–¥5 tip or Base USDC!',
+          btnCopyBase: 'Copy Base USDC Address',
+          noFindings: 'No secrets or PII detected in selected files.',
+          protectedNote: 'Redacted safely',
+          cleanNote: 'No secrets detected',
+          warnOffNote: 'WARNING: Redaction OFF',
+        }
+      };
+
+      const state = {
+        lang: (typeof navigator !== 'undefined' && navigator.language && navigator.language.toLowerCase().startsWith('zh')) ? 'zh' : 'en',
+        projectName: 'project',
+        files: [],
+        activeTab: 'xml',
+        selectedModelId: 'claude-sonnet',
+        lastResult: null,
+      };
+
+      const el = (id) => document.getElementById(id);
+
+      function applyLang() {
+        const t = I18N[state.lang];
+        el('badgeOffline').textContent = t.badgeOffline;
+        el('brandSub').textContent = t.brandSub;
+        el('btnDemo').textContent = t.btnDemo;
+        el('btnTheme').textContent = t.btnTheme;
+        el('btnCopy').textContent = t.btnCopy;
+        el('btnDownload').textContent = t.btnDownload;
+        el('btnTip').textContent = t.btnTip;
+        el('lblFiles').textContent = t.lblFiles;
+        el('lblTokens').textContent = t.lblTokens;
+        el('lblTokensSub').textContent = t.lblTokensSub;
+        el('lblSecrets').textContent = t.lblSecrets;
+        el('lblCost').textContent = t.lblCost;
+        el('dropHint').innerHTML = t.dropHint;
+        el('lblPickFolder').textContent = t.lblPickFolder;
+        el('lblPickFiles').textContent = t.lblPickFiles;
+        el('searchInput').placeholder = t.searchPlaceholder;
+        el('lblChkRedact').textContent = t.lblChkRedact;
+        el('lblChkPii').textContent = t.lblChkPii;
+        el('lblTargetModel').textContent = t.lblTargetModel;
+        el('btnSelectAll').textContent = t.btnSelectAll;
+        el('btnSelectNone').textContent = t.btnSelectNone;
+        el('tabXml').textContent = t.tabXml;
+        el('tabMd').textContent = t.tabMd;
+        el('tabTree').textContent = t.tabTree;
+        el('tabAuditLbl').textContent = t.tabAuditLbl;
+        el('tabCosts').textContent = t.tabCosts;
+        el('outputPreview').placeholder = t.outputPlaceholder;
+        el('auditTitle').textContent = t.auditTitle;
+        el('auditDesc').textContent = t.auditDesc;
+        el('costsTitle').textContent = t.costsTitle;
+        el('tipModalTitle').textContent = t.tipModalTitle;
+        el('tipModalDesc').textContent = t.tipModalDesc;
+        el('btnCopyBase').textContent = t.btnCopyBase;
+      }
+
+      function showToast(msg) {
+        const t = el('toast');
+        t.textContent = msg;
+        t.classList.remove('hidden');
+        clearTimeout(showToast._timer);
+        showToast._timer = setTimeout(() => t.classList.add('hidden'), 2400);
+      }
+
+      function escapeHtml(s) {
+        return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      function getExt(p) {
+        const b = p.split('/').pop() || '';
+        if (b.toLowerCase() === 'dockerfile') return '.dockerfile';
+        const d = b.lastIndexOf('.');
+        return d >= 0 ? b.slice(d).toLowerCase() : '';
+      }
+
+      function shouldSkipPath(relPath) {
+        const parts = relPath.replace(/\\/g, '/').split('/').filter(Boolean);
+        if (parts.length === 0) return true;
+        for (let i = 0; i < parts.length - 1; i++) {
+          if (DEFAULT_IGNORE_DIRS.has(parts[i])) return true;
+        }
+        if (DEFAULT_IGNORE_FILES.has(parts[parts.length - 1])) return true;
+        if (BINARY_EXTS.has(getExt(relPath))) return true;
+        return false;
+      }
+
+      function estimateTokens(text) {
+        if (!text) return 0;
+        let tokens = 0;
+        const re = /[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]|[A-Za-z0-9_]+|[^\sA-Za-z0-9_\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]+|\n/g;
+        let m;
+        while ((m = re.exec(text)) !== null) {
+          const tok = m[0];
+          if (tok === '\n') tokens += 0.5;
+          else if (tok.charCodeAt(0) >= 0x3000) tokens += 1.3;
+          else if (/^[A-Za-z0-9_]+$/.test(tok)) tokens += Math.max(1, Math.ceil(tok.length / 4));
+          else tokens += Math.max(1, Math.ceil(tok.length / 2));
+        }
+        return Math.ceil(tokens);
+      }
+
+      function lineColAt(text, idx) {
+        let line = 1, lastNl = -1;
+        for (let i = 0; i < idx; i++) {
+          if (text.charCodeAt(i) === 10) { line++; lastNl = i; }
+        }
+        return { line, col: idx - lastNl };
+      }
+
+      function redactText(text, redactSecrets, redactPii, filePath) {
+        if (!text || (!redactSecrets && !redactPii)) return { text: text || '', findings: [] };
+        const rules = [...(redactSecrets ? SECRET_RULES : []), ...(redactPii ? PII_RULES : [])];
+        const raw = [];
+        for (const rule of rules) {
+          const re = new RegExp(rule.regex.source, rule.regex.flags);
+          let m;
+          while ((m = re.exec(text)) !== null) {
+            if (!m[0]) { re.lastIndex++; continue; }
+            if (m[0].includes('[REDACTED:')) continue;
+            let start = m.index, end = m.index + m[0].length, val = m[0];
+            if ((rule.preservePrefixGroup || rule.maskMiddleGroup) && m[1] !== undefined && m[2] !== undefined) {
+              start = m.index + m[1].length;
+              end = start + m[2].length;
+              val = m[2];
+            }
+            if (/^(?:x{4,}|0{4,}|\*{4,}|your[_-]|example[_-]|changeme|placeholder|redacted)/i.test(val)) continue;
+            raw.push({ start, end, ruleId: rule.id, label: rule.label, severity: rule.severity, val });
+          }
+        }
+        raw.sort((a, b) => a.start - b.start || (b.end - b.start) - (a.end - a.start));
+        const accepted = [];
+        let cursor = 0;
+        for (const item of raw) {
+          if (item.start >= cursor) { accepted.push(item); cursor = item.end; }
+        }
+        if (!accepted.length) return { text, findings: [] };
+
+        const counts = new Map(), vmap = new Map(), findings = [];
+        let out = '', pos = 0;
+        for (const it of accepted) {
+          out += text.slice(pos, it.start);
+          const k = it.ruleId + '::' + it.val;
+          let ph = vmap.get(k);
+          if (!ph) {
+            const n = (counts.get(it.ruleId) || 0) + 1;
+            counts.set(it.ruleId, n);
+            ph = '[REDACTED:' + it.ruleId + '_' + n + ']';
+            vmap.set(k, ph);
+          }
+          out += ph;
+          pos = it.end;
+          const lc = lineColAt(text, it.start);
+          findings.push({
+            filePath, ruleId: it.ruleId, label: it.label, severity: it.severity,
+            line: lc.line, col: lc.col, placeholder: ph,
+            preview: it.val.length <= 8 ? '***' : it.val.slice(0, 4) + '...' + it.val.slice(-3)
+          });
+        }
+        out += text.slice(pos);
+        return { text: out, findings };
+      }
+
+      function buildTree(paths) {
+        const root = {};
+        for (const p of [...paths].sort()) {
+          let cur = root;
+          for (const part of p.split('/').filter(Boolean)) {
+            if (!cur[part]) cur[part] = {};
+            cur = cur[part];
+          }
+        }
+        const lines = [];
+        function walk(node, prefix) {
+          const keys = Object.keys(node).sort((a, b) => {
+            const ad = Object.keys(node[a]).length > 0, bd = Object.keys(node[b]).length > 0;
+            return ad !== bd ? (ad ? -1 : 1) : a.localeCompare(b);
+          });
+          keys.forEach((k, idx) => {
+            const last = idx === keys.length - 1;
+            const child = Object.keys(node[k]).length > 0;
+            lines.push(prefix + (last ? '└── ' : '├── ') + k + (child ? '/' : ''));
+            if (child) walk(node[k], prefix + (last ? '    ' : '│   '));
+          });
+        }
+        walk(root, '');
+        return lines.join('\n');
+      }
+
+      function packAll() {
+        const redactSecrets = el('chkRedact').checked;
+        const redactPii = el('chkPii').checked;
+        const selected = state.files.filter((f) => f.selected).sort((a, b) => a.path.localeCompare(b.path));
+        const processed = [];
+        const allFindings = [];
+        let totalTokens = 0;
+
+        for (const f of selected) {
+          const { text, findings } = redactText(f.content, redactSecrets, redactPii, f.path);
+          const tokens = estimateTokens(text);
+          totalTokens += tokens;
+          allFindings.push(...findings);
+          processed.push({
+            path: f.path,
+            language: EXT_LANG[getExt(f.path)] || '',
+            tokens,
+            redactions: findings.length,
+            content: text,
+            lines: text ? text.split(/\r?\n/).length : 0
+          });
+        }
+        for (const f of state.files) {
+          const scan = redactText(f.content, true, redactPii, f.path);
+          f._secretCount = scan.findings.length;
+          f._tokens = estimateTokens(f.content);
+        }
+
+        const tree = buildTree(processed.map((p) => p.path));
+        const escXml = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const cdata = (s) => '<![CDATA[\n' + String(s).replace(/\]\]>/g, ']]]]><![CDATA[>') + '\n]]>';
+        const fenceFor = (s) => {
+          let max = 2;
+          const m = String(s).match(/`+/g);
+          if (m) m.forEach((x) => { if (x.length > max) max = x.length; });
+          return '`'.repeat(max + 1);
+        };
+
+        let output = '';
+        const fmt = state.activeTab === 'md' ? 'md' : (state.activeTab === 'tree' ? 'tree' : 'xml');
+        if (processed.length === 0) {
+          output = '';
+        } else if (fmt === 'xml') {
+          const lines = [
+            `<repository_context name="${escXml(state.projectName)}" files="${processed.length}" estimated_tokens="${totalTokens}" redactions="${allFindings.length}">`,
+            `  <directory_tree>`,
+            tree ? tree.split('\n').map((l) => '    ' + escXml(l)).join('\n') : '    (empty)',
+            `  </directory_tree>`,
+            `  <files>`
+          ];
+          for (const f of processed) {
+            lines.push(`    <file path="${escapeXmlAttr(f.path)}" language="${escapeXmlAttr(f.language || 'text')}" tokens="${f.tokens}" redactions="${f.redactions}">`);
+            lines.push(cdata(f.content));
+            lines.push(`    </file>`);
+          }
+          lines.push(`  </files>`, `</repository_context>`);
+          output = lines.join('\n');
+        } else if (fmt === 'md') {
+          const lines = [
+            `# Repository Context: ${state.projectName}`,
+            ``,
+            `- **Files:** ${processed.length}`,
+            `- **Estimated Tokens:** ${totalTokens.toLocaleString()}`,
+            `- **Secrets Redacted:** ${allFindings.length}`,
+            ``,
+            `## Directory Tree`,
+            ``,
+            '```text',
+            tree || '(empty)',
+            '```',
+            ``,
+            `## Files`,
+            ``
+          ];
+          for (const f of processed) {
+            const fence = fenceFor(f.content);
+            lines.push(`### \`${f.path}\` (${f.tokens} tokens${f.redactions ? ', ' + f.redactions + ' redacted' : ''})`, ``, `${fence}${f.language}`, f.content, fence, ``);
+          }
+          output = lines.join('\n');
+        } else {
+          output = [
+            `Project: ${state.projectName}`,
+            `Files: ${processed.length} | Estimated Tokens: ${totalTokens} | Redactions: ${allFindings.length}`,
+            ``,
+            tree || '(empty)',
+            ``,
+            ...processed.map((f) => `${f.path} — ${f.tokens} tokens (${f.lines} lines${f.redactions ? ', ' + f.redactions + ' redacted' : ''})`)
+          ].join('\n');
+        }
+
+        function escapeXmlAttr(s) { return escXml(s); }
+        state.lastResult = { output, totalTokens, processed, allFindings };
+        renderAll();
+      }
+
+      function renderAll() {
+        const t = I18N[state.lang];
+        const res = state.lastResult || { output: '', totalTokens: 0, processed: [], allFindings: [] };
+        el('statFiles').textContent = String(res.processed.length);
+        el('statTotalDiscovered').textContent = state.lang === 'zh' ? `已加载 ${state.files.length} 个` : `${state.files.length} loaded`;
+        el('statTokens').textContent = res.totalTokens.toLocaleString();
+        el('statSecrets').textContent = String(res.allFindings.length);
+        el('statSecretNote').textContent = el('chkRedact').checked
+          ? (res.allFindings.length ? t.protectedNote : t.cleanNote)
+          : t.warnOffNote;
+        el('auditBadge').textContent = String(res.allFindings.length);
+
+        const activeModel = MODELS.find((m) => m.id === state.selectedModelId) || MODELS[0];
+        const cost = (res.totalTokens / 1_000_000) * activeModel.rate;
+        const pct = (res.totalTokens / activeModel.window) * 100;
+        el('statModelCost').textContent = '$' + cost.toFixed(4);
+        el('statModelFit').textContent = `${activeModel.name} (${pct.toFixed(1)}% of ${(activeModel.window / 1000).toFixed(0)}k)`;
+
+        const query = el('searchInput').value.trim().toLowerCase();
+        const visible = state.files.filter((f) => !query || f.path.toLowerCase().includes(query));
+        el('visibleCountLabel').textContent = state.lang === 'zh'
+          ? `显示 ${visible.length} / ${state.files.length} 个文件`
+          : `${visible.length} of ${state.files.length} files`;
+        const listEl = el('fileList');
+        listEl.innerHTML = visible.map((f) => {
+          const origIdx = state.files.indexOf(f);
+          const secBadge = f._secretCount ? `<span class="pill secret">${f._secretCount}</span>` : '';
+          return `<label class="file-item" title="${escapeHtml(f.path)}">
+            <input type="checkbox" data-idx="${origIdx}" ${f.selected ? 'checked' : ''} />
+            <span class="file-path">${escapeHtml(f.path)}</span>
+            ${secBadge}
+            <span class="pill">${f._tokens || 0}t</span>
+          </label>`;
+        }).join('');
+
+        const isAudit = state.activeTab === 'audit';
+        const isCosts = state.activeTab === 'costs';
+        el('outputPreview').classList.toggle('hidden', isAudit || isCosts);
+        el('auditPanel').classList.toggle('hidden', !isAudit);
+        el('costsPanel').classList.toggle('hidden', !isCosts);
+
+        if (!isAudit && !isCosts) {
+          el('outputPreview').value = res.output;
+        }
+        el('activeModeHint').textContent = res.processed.length
+          ? `${res.processed.length} files · ${res.totalTokens.toLocaleString()} tokens`
+          : (state.lang === 'zh' ? '请加载项目或示例' : 'Load a folder or demo project');
+
+        const tbody = el('auditTableBody');
+        if (res.allFindings.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="5" style="color:var(--text-muted);">${escapeHtml(t.noFindings)}</td></tr>`;
+        } else {
+          tbody.innerHTML = res.allFindings.map((f) => `<tr>
+            <td class="sev-${escapeHtml(f.severity)}">${escapeHtml(f.severity.toUpperCase())}</td>
+            <td>${escapeHtml(f.label)}</td>
+            <td style="font-family:var(--font-mono);">${escapeHtml(f.filePath)}:${f.line}:${f.col}</td>
+            <td style="font-family:var(--font-mono);">${escapeHtml(f.preview)}</td>
+            <td style="font-family:var(--font-mono);">${escapeHtml(f.placeholder)}</td>
+          </tr>`).join('');
+        }
+
+        el('costsTableBody').innerHTML = MODELS.map((m) => {
+          const c = (res.totalTokens / 1_000_000) * m.rate;
+          const p = (res.totalTokens / m.window) * 100;
+          const fit = res.totalTokens <= m.window ? `${p.toFixed(1)}%` : `<span style="color:var(--danger);font-weight:700;">${p.toFixed(1)}% (OVER)</span>`;
+          return `<tr>
+            <td><strong>${escapeHtml(m.name)}</strong></td>
+            <td style="font-family:var(--font-mono);">${m.window.toLocaleString()}</td>
+            <td><input class="rate-input" type="number" step="0.01" min="0" data-model="${escapeHtml(m.id)}" value="${m.rate}" /></td>
+            <td style="font-family:var(--font-mono);">${fit}</td>
+            <td style="font-family:var(--font-mono);font-weight:700;">$${c.toFixed(4)}</td>
+          </tr>`;
+        }).join('');
+      }
+
+      async function ingestFileObjects(fileList) {
+        const loaded = [];
+        let rootName = 'project';
+        for (const file of fileList) {
+          const rel = (file.webkitRelativePath || file.name).replace(/\\/g, '/');
+          if (file.webkitRelativePath && file.webkitRelativePath.includes('/')) {
+            rootName = file.webkitRelativePath.split('/')[0];
+          }
+          if (shouldSkipPath(rel)) continue;
+          if (file.size > 512 * 1024) continue;
+          const buf = new Uint8Array(await file.slice(0, 8192).arrayBuffer());
+          let hasNull = false;
+          for (let i = 0; i < buf.length; i++) { if (buf[i] === 0) { hasNull = true; break; } }
+          if (hasNull) continue;
+          const text = await file.text();
+          loaded.push({ path: rel, content: text, selected: true });
+        }
+        state.projectName = rootName;
+        state.files = loaded;
+        packAll();
+        showToast(state.lang === 'zh' ? `已加载 ${loaded.length} 个文本文件` : `Loaded ${loaded.length} text files`);
+      }
+
+      function loadDemo() {
+        state.projectName = 'acme-saas-demo';
+        state.files = [
+          {
+            path: 'src/config.ts',
+            selected: true,
+            content: [
+              'export const config = {',
+              '  appName: "Acme API",',
+              '  awsKey: "AKIAIOSFODNN7EXAMPLE",',
+              '  openaiKey: "sk-proj-demo1234567890ABCDEFGHIJKLMNOP",',
+              '  dbUrl: "postgres://admin:SuperSecretPass99@db.example.internal:5432/prod",',
+              '  supportEmail: "ops@acme-saas.example",',
+              '};'
+            ].join('\n')
+          },
+          {
+            path: 'src/server.ts',
+            selected: true,
+            content: [
+              'import { config } from "./config";',
+              '',
+              'export function startServer(port: number) {',
+              '  // Returns structured JSON health status',
+              '  return { ok: true, app: config.appName, port };',
+              '}'
+            ].join('\n')
+          },
+          {
+            path: 'README.md',
+            selected: true,
+            content: '# Acme SaaS Demo\n\n```ts\nconsole.log("Hello ContextPack");\n```\n'
+          }
+        ];
+        packAll();
+        showToast(state.lang === 'zh' ? '已加载含示例密钥的项目' : 'Loaded demo project with sample secrets');
+      }
+
+      async function copyText(txt, msgOk) {
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(txt);
+          } else {
+            const ta = document.createElement('textarea');
+            ta.value = txt;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+          }
+          showToast(msgOk);
+        } catch (err) {
+          showToast('Copy failed');
+        }
+      }
+
+      const modelSel = el('modelSelect');
+      modelSel.innerHTML = MODELS.map((m) => `<option value="${m.id}">${m.name} ($${m.rate}/1M)</option>`).join('');
+      modelSel.addEventListener('change', (e) => {
+        state.selectedModelId = e.target.value;
+        renderAll();
+      });
+
+      el('folderInput').addEventListener('change', (e) => { if (e.target.files.length) ingestFileObjects(e.target.files); });
+      el('filesInput').addEventListener('change', (e) => { if (e.target.files.length) ingestFileObjects(e.target.files); });
+
+      const dz = el('dropzone');
+      dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('dragover'); });
+      dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+      dz.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dz.classList.remove('dragover');
+        if (e.dataTransfer.files && e.dataTransfer.files.length) ingestFileObjects(e.dataTransfer.files);
+      });
+
+      el('searchInput').addEventListener('input', renderAll);
+      el('chkRedact').addEventListener('change', packAll);
+      el('chkPii').addEventListener('change', packAll);
+
+      el('fileList').addEventListener('change', (e) => {
+        const idx = e.target.getAttribute('data-idx');
+        if (idx !== null && state.files[Number(idx)]) {
+          state.files[Number(idx)].selected = e.target.checked;
+          packAll();
+        }
+      });
+
+      el('btnSelectAll').addEventListener('click', () => { state.files.forEach((f) => { f.selected = true; }); packAll(); });
+      el('btnSelectNone').addEventListener('click', () => { state.files.forEach((f) => { f.selected = false; }); packAll(); });
+
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.activeTab = btn.getAttribute('data-tab');
+          if (state.activeTab === 'xml' || state.activeTab === 'md' || state.activeTab === 'tree') {
+            packAll();
+          } else {
+            renderAll();
+          }
+        });
+      });
+
+      el('costsTableBody').addEventListener('input', (e) => {
+        const mid = e.target.getAttribute('data-model');
+        if (!mid) return;
+        const m = MODELS.find((x) => x.id === mid);
+        if (m) { m.rate = Math.max(0, Number(e.target.value) || 0); renderAll(); }
+      });
+
+      el('btnTheme').addEventListener('click', () => {
+        const html = document.documentElement;
+        html.setAttribute('data-theme', html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+      });
+
+      el('btnLang').addEventListener('click', () => {
+        state.lang = state.lang === 'zh' ? 'en' : 'zh';
+        applyLang();
+        renderAll();
+      });
+
+      el('btnDemo').addEventListener('click', loadDemo);
+
+      el('btnCopy').addEventListener('click', () => {
+        const txt = state.lastResult ? state.lastResult.output : '';
+        if (!txt) { showToast(state.lang === 'zh' ? '暂无可复制内容' : 'Nothing to copy yet'); return; }
+        copyText(txt, state.lang === 'zh' ? '已复制到剪贴板！' : 'Copied packed context to clipboard!');
+      });
+
+      el('btnDownload').addEventListener('click', () => {
+        const txt = state.lastResult ? state.lastResult.output : '';
+        if (!txt) { showToast(state.lang === 'zh' ? '暂无可下载内容' : 'Nothing to download yet'); return; }
+        const ext = state.activeTab === 'md' ? 'md' : (state.activeTab === 'tree' ? 'txt' : 'xml');
+        const blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${state.projectName}-context.${ext}`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast((state.lang === 'zh' ? '已下载 ' : 'Downloaded ') + `${state.projectName}-context.${ext}`);
+      });
+
+      el('btnTip').addEventListener('click', () => el('tipModal').classList.remove('hidden'));
+      el('btnCloseTip').addEventListener('click', () => el('tipModal').classList.add('hidden'));
+      el('tipModal').addEventListener('click', (e) => { if (e.target === el('tipModal')) el('tipModal').classList.add('hidden'); });
+      el('btnCopyBase').addEventListener('click', () => {
+        copyText(BASE_USDC_ADDRESS, state.lang === 'zh' ? '已复制 Base USDC 地址！' : 'Copied Base USDC address!');
+      });
+
+      applyLang();
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
