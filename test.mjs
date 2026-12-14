@@ -17,14 +17,17 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 test('redactText catches major cloud, AI, VCS, payment, DB, and PEM secrets deterministically', () => {
+  const openaiFake = 'sk-' + 'proj-abcdefghijklmnopqrstuvwxyz123456';
+  const anthropicFake = 'sk-' + 'ant-api03-abcdefghijklmnopqrstuvwxyz1234';
+  const googleFake = 'AIza' + 'SyDaGmWKa4JsXZ-HjGw7ISLn_3namBGt2x9';
   const stripeFake = 'sk_' + 'live_51AbCdEfGhIjKlMnOpQrStUvWxYz';
   const slackFake = 'xoxb-' + '123456789012-1234567890123-abcdefghijklmnop';
   const ghFake = 'ghp_' + '1234567890abcdefghijklmnopqrstuvwxyzABCD';
   const sample = [
     'AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE',
-    'OPENAI_API_KEY=sk-proj-abcdefghijklmnopqrstuvwxyz123456',
-    'ANTHROPIC_API_KEY=sk-ant-api03-abcdefghijklmnopqrstuvwxyz1234',
-    'GEMINI=AIzaSyDaGmWKa4JsXZ-HjGw7ISLn_3namBGt2x9',
+    `OPENAI_API_KEY=${openaiFake}`,
+    `ANTHROPIC_API_KEY=${anthropicFake}`,
+    `GEMINI=${googleFake}`,
     `GH=${ghFake}`,
     `STRIPE=${stripeFake}`,
     `SLACK=${slackFake}`,
@@ -44,9 +47,9 @@ test('redactText catches major cloud, AI, VCS, payment, DB, and PEM secrets dete
   });
 
   assert.ok(!text.includes('AKIAIOSFODNN7EXAMPLE'));
-  assert.ok(!text.includes('sk-proj-abcdefghijklmnopqrstuvwxyz123456'));
-  assert.ok(!text.includes('sk-ant-api03-abcdefghijklmnopqrstuvwxyz1234'));
-  assert.ok(!text.includes('AIzaSyDaGmWKa4JsXZ-HjGw7ISLn_3namBGt2x9'));
+  assert.ok(!text.includes(openaiFake));
+  assert.ok(!text.includes(anthropicFake));
+  assert.ok(!text.includes(googleFake));
   assert.ok(!text.includes(ghFake));
   assert.ok(!text.includes(stripeFake));
   assert.ok(!text.includes(slackFake));
